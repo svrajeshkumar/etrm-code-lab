@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cr1042-report
+spec:
+  type: ClusterIP                      # internal only; expose via internal ingress if needed
+  selector: { app: cr1042-report }
+  ports: [{ name: http, port: 80, targetPort: http }]

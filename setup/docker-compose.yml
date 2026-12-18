@@ -1,0 +1,17 @@
+# ETRM CODE LAB - SQL Server 2022 Developer edition (free for dev/test)
+# Start:  docker compose -f setup/docker-compose.yml up -d
+# Stop:   docker compose -f setup/docker-compose.yml down
+services:
+  etrm-sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: etrm-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${ETRM_SA_PASSWORD:-EtrmLab!2026}"   # change it; never commit real passwords
+    ports:
+      - "1433:1433"
+    volumes:
+      - etrm-sql-data:/var/opt/mssql
+volumes:
+  etrm-sql-data:

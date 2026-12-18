@@ -1,0 +1,39 @@
+name: etrm-code-lab CI
+on: [push, pull_request]
+
+jobs:
+  rules-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Unit tests (CR-1042 rules, no Endur needed)
+        run: mvn -B -f endur/rules-core test
+
+  sql-lab:
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: "Ci!Passw0rd2026", MSSQL_PID: "Developer" }
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Ci!Passw0rd2026' -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install sqlcmd
+        run: |
+          curl https://packages.microsoft.com/keys/microsoft.asc | sudo tee /etc/apt/trusted.gpg.d/microsoft.asc
+          sudo add-apt-repository "$(wget -qO- https://packages.microsoft.com/config/ubuntu/22.04/prod.list)"
+          sudo apt-get update && sudo ACCEPT_EULA=Y apt-get install -y mssql-tools18 unixodbc-dev
+      - name: Build lab DB and run every lab script
+        env: { P: "Ci!Passw0rd2026" }
+        run: |
+          S="/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $P -C -b"
+          for f in sql/01_schema.sql sql/02_reference_data.sql sql/03_seed_trades.sql sql/04_user_tables_cr1042.sql \
+                   sql/labs/day1_first_queries.sql sql/labs/day2_data_model.sql sql/labs/day2_exercises.sql \
+                   sql/labs/day5_cr1042.sql; do
+            echo "== $f"; $S -i "$f" -o /dev/null
+          done

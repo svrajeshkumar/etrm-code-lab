@@ -1,0 +1,9 @@
+# Azure Files share for the 06:45 CSVs (Middle Office mail step / SharePoint sync picks them up)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cr1042-reports
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: azurefile-csi
+  resources: { requests: { storage: 5Gi } }

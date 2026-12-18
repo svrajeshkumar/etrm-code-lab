@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cr1042-report-config
+data:
+  SQL_SERVER: "etrm-sqlmi.private.database.windows.net"   # overridden per environment
+  SQL_DATABASE: "ETRM_LAB"
+  SQL_USER: "svc_cr1042_report"
+  SQL_PASSWORD_FILE: "/mnt/secrets/sql-password"
+  REPORT_DIR: "/reports"
+  TZ: "Asia/Kolkata"

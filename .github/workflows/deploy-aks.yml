@@ -1,0 +1,47 @@
+# Reusable deploy job: one environment at a time. Called by cd.yml for dev, uat and prod.
+name: deploy-aks
+on:
+  workflow_call:
+    inputs:
+      environment: { required: true, type: string }   # GitHub environment: approvals live here
+      overlay:     { required: true, type: string }   # deploy/k8s/overlays/<overlay>
+      image_tag:   { required: true, type: string }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions: { id-token: write, contents: read }
+    env:
+      NS: etrm-${{ inputs.overlay }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure login (OIDC federation, no stored secret)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/aks-set-context@v4
+        with:
+          resource-group: ${{ vars.AKS_RESOURCE_GROUP }}
+          cluster-name: ${{ vars.AKS_CLUSTER_NAME }}
+      - name: Pin the image to this build's git SHA
+        run: |
+          sed -i "s|newName: .*|newName: ${{ vars.ACR_LOGIN_SERVER }}/cr1042-report|; s|newTag: .*|newTag: ${{ inputs.image_tag }}|" \
+            deploy/k8s/overlays/${{ inputs.overlay }}/kustomization.yaml
+          kubectl kustomize deploy/k8s/overlays/${{ inputs.overlay }} | grep "image:"
+      - name: Apply
+        run: kubectl apply -k deploy/k8s/overlays/${{ inputs.overlay }}
+      - name: Wait for rollout, roll back automatically if it fails
+        run: |
+          if ! kubectl -n "$NS" rollout status deploy/cr1042-report --timeout=180s; then
+            echo "::error::rollout failed, rolling back"
+            kubectl -n "$NS" rollout undo deploy/cr1042-report
+            kubectl -n "$NS" rollout status deploy/cr1042-report --timeout=180s
+            exit 1
+          fi
+      - name: Smoke test (readiness = database reachable)
+        run: |
+          kubectl -n "$NS" exec deploy/cr1042-report -- \
+            python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/readyz').status==200 else 1)"

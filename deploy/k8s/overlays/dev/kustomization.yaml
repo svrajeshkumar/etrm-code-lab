@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: etrm-dev
+resources:
+  - namespace.yaml
+  - ../../base
+images:
+  - name: cr1042-report
+    newName: etrmlabacr.azurecr.io/cr1042-report
+    newTag: REPLACED_BY_PIPELINE        # the pipeline sets the git SHA here
+patches:
+  - target: { kind: Deployment, name: cr1042-report }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target: { kind: HorizontalPodAutoscaler, name: cr1042-report }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+  - target: { kind: ConfigMap, name: cr1042-report-config }
+    patch: |-
+      - op: replace
+        path: /data/SQL_SERVER
+        value: etrm-sqlmi-dev.private.database.windows.net

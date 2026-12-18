@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.etrmlab</groupId>
+  <artifactId>cr1042-endur-plugins</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+  <name>CR-1042 Endur plugins (JVS + OpenComponents) - needs a licensed Endur install</name>
+
+  <properties>
+    <maven.compiler.source>1.8</maven.compiler.source>
+    <maven.compiler.target>1.8</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <!-- Set to YOUR Endur version, the one used in install-endur-jars -->
+    <endur.version>LOCAL</endur.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.etrmlab</groupId>
+      <artifactId>cr1042-rules-core</artifactId>
+      <version>1.0.0</version>
+    </dependency>
+    <!-- Endur API jars are licensed: they are NEVER committed to GitHub.
+         Install them into your LOCAL Maven repo with setup/install-endur-jars.ps1 -->
+    <dependency>
+      <groupId>com.olf</groupId>
+      <artifactId>endur-api</artifactId>
+      <version>${endur.version}</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- One deployable jar: plugins + the rules classes they call -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.5.2</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>shade</goal></goals>
+            <configuration>
+              <artifactSet><includes><include>com.etrmlab:*</include></includes></artifactSet>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

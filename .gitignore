@@ -1,0 +1,12 @@
+target/
+*.class
+*.log
+.idea/
+.vscode/
+*.iml
+.DS_Store
+# never commit licensed vendor binaries or client data
+lib/olf*/
+**/endur-api*.jar
+*.bak
+*.csv

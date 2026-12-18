@@ -1,0 +1,44 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cr1042-daily-exceptions
+spec:
+  schedule: "45 6 * * 1-5"             # Mon-Fri 06:45
+  timeZone: "Asia/Kolkata"             # without this, Kubernetes uses UTC
+  concurrencyPolicy: Forbid            # never two runs at once
+  startingDeadlineSeconds: 900
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 2                  # retry twice, then the Job fails -> alert
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app: cr1042-report-job
+            azure.workload.identity/use: "true"
+        spec:
+          serviceAccountName: cr1042-report
+          restartPolicy: Never
+          securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+          containers:
+            - name: report
+              image: cr1042-report     # same image as the API, different command
+              args: ["python", "report_job.py"]
+              envFrom: [{ configMapRef: { name: cr1042-report-config } }]
+              resources:
+                requests: { cpu: 100m, memory: 128Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+              volumeMounts:
+                - { name: secrets, mountPath: /mnt/secrets, readOnly: true }
+                - { name: reports, mountPath: /reports }
+          volumes:
+            - name: secrets
+              csi:
+                driver: secrets-store.csi.k8s.io
+                readOnly: true
+                volumeAttributes: { secretProviderClass: cr1042-kv }
+            - name: reports
+              persistentVolumeClaim: { claimName: cr1042-reports }

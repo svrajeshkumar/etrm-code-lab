@@ -1,0 +1,54 @@
+name: cr1042-report CD (AKS)
+on:
+  push:
+    branches: [main]
+    paths: ['services/**', 'deploy/**', '.github/workflows/cd.yml', '.github/workflows/deploy-aks.yml']
+  workflow_dispatch:
+
+permissions: { id-token: write, contents: read }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r services/cr1042-report-api/requirements.txt pytest httpx
+      - run: pytest -q services/cr1042-report-api/tests
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Build in ACR (one image for every environment)
+        run: |
+          az acr build --registry "${{ vars.ACR_NAME }}" \
+            --image "cr1042-report:${{ steps.tag.outputs.tag }}" \
+            --build-arg APP_VERSION=${{ steps.tag.outputs.tag }} \
+            services/cr1042-report-api
+
+  dev:
+    needs: image
+    uses: ./.github/workflows/deploy-aks.yml
+    with: { environment: dev, overlay: dev, image_tag: '${{ needs.image.outputs.tag }}' }
+
+  uat:
+    needs: [image, dev]
+    uses: ./.github/workflows/deploy-aks.yml          # 'uat' environment: required reviewer = Middle Office lead
+    with: { environment: uat, overlay: uat, image_tag: '${{ needs.image.outputs.tag }}' }
+
+  prod:
+    needs: [image, uat]
+    uses: ./.github/workflows/deploy-aks.yml          # 'production' environment: CAB approver + wait timer
+    with: { environment: production, overlay: prod, image_tag: '${{ needs.image.outputs.tag }}' }
